@@ -6,6 +6,7 @@ import { TimerBar } from './components/TimerBar'
 import { useWakeLock } from './components/timerStore'
 import DayEdit from './pages/DayEdit'
 import Days from './pages/Days'
+import ExerciseCatalog from './pages/ExerciseCatalog'
 import ExerciseEdit from './pages/ExerciseEdit'
 import Exercises from './pages/Exercises'
 import Home from './pages/Home'
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/training/:id/fertig" element={<Summary />} />
           <Route path="/uebungen" element={<Exercises />} />
           <Route path="/uebungen/neu" element={<ExerciseEdit key="neu" />} />
+          <Route path="/uebungen/liste" element={<ExerciseCatalog />} />
           <Route path="/uebungen/:id" element={<ExerciseEdit />} />
           <Route path="/plan" element={<Plan />} />
           <Route path="/plan/:id" element={<MesoEdit />} />
