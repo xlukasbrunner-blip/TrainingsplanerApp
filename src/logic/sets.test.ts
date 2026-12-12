@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Exercise, SetEntry, Slot } from '../db/types'
-import { countWorkSets, formatSet, formatTarget, lastTime, prefill, volumePerMuscle } from './sets'
+import type { SetEntry, Slot } from '../db/types'
+import { countWorkSets, formatSet, formatTarget, lastTime, volumePerMuscle } from './sets'
 import { moveSlot, relabel, restAfterSet, toggleLink } from './slots'
 
 const slot = (p: Partial<Slot> = {}): Slot => ({
@@ -12,7 +12,6 @@ const entry = (p: Partial<SetEntry> = {}): SetEntry => ({
   id: `e${n++}`, sessionId: 'alt', slotId: 's1', exerciseId: 'ex', role: 'main', setIndex: 0, isWarmup: false,
   completedAt: '2026-01-01T10:00:00Z', updatedAt: '', deleted: false, ...p,
 })
-const exercise = { id: 'ex', measureType: 'weight', skillLevels: [] as string[] } as Exercise
 
 describe('Volumen', () => {
   const factors = () => ({ Brust: 1, Trizeps: 0.7 })
@@ -45,20 +44,6 @@ describe('Letztes Mal', () => {
       entry({ completedAt: '2026-05-01T10:00:00Z' }), entry({ isWarmup: true }), entry({ deleted: true }),
     ]
     expect(lastTime(entries, slot(), 'heute', late)).toEqual([])
-  })
-})
-
-describe('Vorausfüllung', () => {
-  const last = [entry({ setIndex: 0, weightKg: 100, reps: 8, rir: 4 }), entry({ setIndex: 1, weightKg: 95, reps: 9 })]
-  it('nimmt den gleichen Satz vom letzten Mal und das geplante RIR', () => {
-    expect(prefill(slot({ targetRir: 2 }), exercise, last, [], 0)).toMatchObject({ weightKg: 100, reps: 8, rir: 2 })
-  })
-  it('nimmt für zusätzliche Sätze den letzten Satz', () => {
-    expect(prefill(slot(), exercise, last, [], 4)).toMatchObject({ weightKg: 95, reps: 9 })
-  })
-  it('nimmt ohne letztes Mal den vorigen Satz von heute, sonst den Plan', () => {
-    expect(prefill(slot(), exercise, [], [entry({ weightKg: 80, reps: 10 })], 1)).toMatchObject({ weightKg: 80, reps: 10 })
-    expect(prefill(slot({ repsMin: 8, repsMax: 12 }), exercise, [], [], 0)).toEqual({ reps: 8, rir: undefined })
   })
 })
 

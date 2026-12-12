@@ -4,12 +4,16 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useExerciseMap, useSettings } from '../components/hooks'
 import { SetRow, type RowId } from '../components/SetRow'
 import { timer } from '../components/timerStore'
-import { Header, NoteField } from '../components/ui'
+import { Header, Labeled, NoteField, Select } from '../components/ui'
 import { db, deleteSession, newId, now } from '../db/db'
-import type { Exercise, Session, SetEntry, SetValues, Side, Slot } from '../db/types'
+import { changeScheme } from '../db/cycles'
+import type { Exercise, Mesocycle, Session, SetEntry, SetValues, Side, Slot } from '../db/types'
+import { microsOf } from '../logic/cycle'
+import { formatSuggestion, looksFatigued, pastUnits, schemeOf, schemeOptions, suggest, valuesForSet } from '../logic/progression'
 import { parseQuickEntry } from '../logic/quickEntry'
-import { formatSets, formatTarget, lastTime, prefill } from '../logic/sets'
+import { formatSets, formatTarget, lastTime } from '../logic/sets'
 import { restAfterSet } from '../logic/slots'
+import { suggestWarmup } from '../logic/warmup'
 
 const workSets = (session: Session, slot: Slot) => Math.max(0, slot.sets + (session.extraSets[slot.id] ?? 0))
 const updateSession = (id: string, changes: object) => db.sessions.update(id, { ...changes, updatedAt: now() })
@@ -21,8 +25,12 @@ export default function SessionPage() {
   const exercises = useExerciseMap()
   const session = useLiveQuery(async () => (await db.sessions.get(id!)) ?? null, [id])
   const entries = useLiveQuery(() => db.setEntries.where('sessionId').equals(id!).filter((e) => !e.deleted).toArray(), [id])
+  const mesoId = session?.mesoId
+  const meso = useLiveQuery(async () => (mesoId ? await db.mesocycles.get(mesoId) : undefined), [mesoId])
   if (session === null || session?.deleted) return <Header title="Training nicht gefunden" back="/" />
   if (!session || !entries || !exercises) return null
+
+  const micro = meso && microsOf(meso)[session.microIndex ?? -1]
 
   async function finish() {
     if (!session || !entries) return
@@ -45,11 +53,14 @@ export default function SessionPage() {
       <Header title={session.name} back={session.endedAt ? `/training/${session.id}/fertig` : '/'}>
         <button className="btn btn-main" onClick={finish}>{session.endedAt ? 'Fertig' : 'Beenden'}</button>
       </Header>
+      {meso && micro && <p className="mb-3 text-sm text-muted">{meso.name} · {micro.label}</p>}
       <div className="space-y-4">
-        {session.slots.map((slot) => {
+        {session.slots.map((slot, i) => {
           const exercise = exercises.get(slot.exerciseId)
           return exercise && (
-            <SlotCard key={slot.id} session={session} slot={slot} exercise={exercise} entries={entries.filter((e) => e.slotId === slot.id)} />
+            <SlotCard key={slot.id} session={session} slot={slot} exercise={exercise} meso={meso}
+              earlier={session.slots.slice(0, i).flatMap((s) => exercises.get(s.exerciseId) ?? [])}
+              entries={entries.filter((e) => e.slotId === slot.id)} />
           )
         })}
         <NoteField label="Notiz zum Training" value={session.notes} onChange={(notes) => updateSession(session.id, { notes })} />
@@ -58,14 +69,28 @@ export default function SessionPage() {
   )
 }
 
-function SlotCard({ session, slot, exercise, entries }: { session: Session; slot: Slot; exercise: Exercise; entries: SetEntry[] }) {
+function SlotCard({ session, slot, exercise, meso, earlier, entries }: {
+  session: Session; slot: Slot; exercise: Exercise; meso?: Mesocycle; earlier: Exercise[]; entries: SetEntry[]
+}) {
   const settings = useSettings()
   const type = exercise.measureType
-  const last = useLiveQuery(
-    async () => lastTime(await db.setEntries.where('exerciseId').equals(slot.exerciseId).toArray(), slot, session.id, session.startedAt),
-    [slot.id, session.id],
-  )
-  if (!last) return null
+  const history = useLiveQuery(async () => {
+    const all = await db.setEntries.where('exerciseId').equals(slot.exerciseId).toArray()
+    const sessions = (await db.sessions.bulkGet([...new Set(all.map((e) => e.sessionId))])).filter((s) => !!s)
+    return {
+      last: lastTime(all, slot, session.id, session.startedAt),
+      past: pastUnits(all, new Map(sessions.map((s) => [s.id, s])), slot, session.id, session.startedAt),
+    }
+  }, [slot.id, session.id])
+  if (!history) return null
+  const { last, past } = history
+  const scheme = schemeOf(slot, exercise)
+  const suggestion = suggest({
+    slot, exercise, past, bodyweightKg: settings.bodyweightKg, maxE1rmChange: settings.maxE1rmChangePct / 100,
+    microKind: session.microKind, mesoId: session.mesoId, microIndex: session.microIndex,
+  })
+  const suggestionText = formatSuggestion(suggestion, slot, exercise, settings.atMeans)
+  const prefill = (setIndex: number, side?: Side) => valuesForSet(suggestion, entries, setIndex, side)
 
   // Schon gespeicherte Seiten bleiben sichtbar, auch wenn die Übung später umgestellt wurde.
   const sides: (Side | undefined)[] = exercise.unilateral ? ['L', 'R'] : [undefined]
@@ -76,7 +101,11 @@ function SlotCard({ session, slot, exercise, entries }: { session: Session; slot
   }
   const makeRows = (count: number, isWarmup: boolean) => Array.from({ length: count }, (_, i) => rowsOf(i, isWarmup)).flat()
   const savedCount = (isWarmup: boolean) => Math.max(0, ...entries.filter((e) => e.isWarmup === isWarmup).map((e) => e.setIndex + 1))
-  const warmupCount = Math.max(session.warmupSets[slot.id] ?? 0, savedCount(true))
+  const warmups = session.endedAt ? [] : suggestWarmup({
+    slot, exercise, earlier, schemes: settings.warmupSchemes, barKg: settings.barWeightKg,
+    firstWorkKg: entries.find((e) => !e.isWarmup && e.setIndex === 0)?.weightKg ?? suggestion.valuesFor(0).weightKg,
+  })
+  const warmupCount = Math.max(session.warmupSets[slot.id] ?? warmups.length, savedCount(true))
   const workCount = Math.max(workSets(session, slot), savedCount(false))
   const workRows = makeRows(workCount, false)
 
@@ -121,7 +150,7 @@ function SlotCard({ session, slot, exercise, entries }: { session: Session; slot
     startRest(lastRow, [...entries, ...used.slice(0, -1)])
     if (lastRow.setIndex >= workCount) await changeWork(lastRow.setIndex + 1)
     for (const [i, values] of sets.entries()) {
-      const skillLevel = type === 'skill' ? prefill(slot, exercise, last!, entries, used[i].setIndex, used[i].side).skillLevel : undefined
+      const skillLevel = type === 'skill' ? prefill(used[i].setIndex, used[i].side).skillLevel : undefined
       await addEntry(used[i], skillLevel ? { ...values, skillLevel } : values)
     }
   }
@@ -136,9 +165,14 @@ function SlotCard({ session, slot, exercise, entries }: { session: Session; slot
       <dl className="mt-1 mb-3 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
         <dt className="text-muted">Soll</dt>
         <dd>{formatTarget(slot, type)}</dd>
+        {suggestionText && <><dt className="text-muted">Vorschlag</dt><dd className="font-medium">{suggestionText}</dd></>}
         <dt className="text-muted">Letztes Mal</dt>
         <dd>{formatSets(last, type, settings.atMeans) || '–'}</dd>
       </dl>
+      {suggestion.reason && !session.endedAt && <p className="mb-2 text-sm text-muted">{suggestion.reason}</p>}
+      {!session.endedAt && looksFatigued(past, type) && (
+        <p className="mb-2 text-sm text-danger">Gleiches Gewicht fühlt sich zweimal in Folge schwerer an. Ermüdung? Deload erwägen.</p>
+      )}
       {[exercise.notes, slot.notes].filter(Boolean).map((text, i) => (
         <p key={i} className="mb-2 text-sm whitespace-pre-line text-muted">{text}</p>
       ))}
@@ -147,7 +181,7 @@ function SlotCard({ session, slot, exercise, entries }: { session: Session; slot
         {[...makeRows(warmupCount, true), ...workRows].map((row) => (
           <SetRow key={`${row.isWarmup}-${row.setIndex}-${row.side}`} row={row} slot={slot} exercise={exercise}
             saved={entries.find((e) => sameRow(e, row))}
-            suggestion={row.isWarmup ? {} : prefill(slot, exercise, last, entries, row.setIndex, row.side)}
+            suggestion={row.isWarmup ? warmups[row.setIndex] ?? {} : prefill(row.setIndex, row.side)}
             onSave={(values) => saveRow(row, values)} />
         ))}
       </div>
@@ -162,9 +196,15 @@ function SlotCard({ session, slot, exercise, entries }: { session: Session; slot
       </div>
 
       <details className="mt-2">
-        <summary className="py-2 text-sm text-muted">Schnelleingabe und Notiz{session.exerciseNotes[slot.id] && ' (vorhanden)'}</summary>
+        <summary className="py-2 text-sm text-muted">Schnelleingabe, Progression und Notiz{session.exerciseNotes[slot.id] && ' (vorhanden)'}</summary>
         <div className="space-y-2">
           <QuickEntry exercise={exercise} atMeans={settings.atMeans} onSave={saveQuick} />
+          {!session.endedAt && (
+            <Labeled label="Progression" hint="Gilt ab sofort, auch für die nächsten Einheiten dieses Tages.">
+              <Select label={`Progression ${exercise.name}`} value={scheme} options={schemeOptions(type)}
+                onChange={(p) => changeScheme(session, slot.id, p, meso && microsOf(meso)[session.microIndex ?? -1])} />
+            </Labeled>
+          )}
           <NoteField label="Notiz zur Übung heute" value={session.exerciseNotes[slot.id] ?? ''}
             onChange={(text) => updateSession(session.id, { [`exerciseNotes.${slot.id}`]: text })} />
         </div>

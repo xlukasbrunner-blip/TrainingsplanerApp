@@ -6,7 +6,9 @@ import { signal, timer } from '../components/timerStore'
 import { Header, Labeled, NumberField, Select, Toggle } from '../components/ui'
 import { downloadBackup, restoreBackup } from '../db/backupFile'
 import { getSettings, saveSettings } from '../db/db'
+import { GOALS, type Goal, type GoalPreset, type Level, type Range, type WarmupSchemes } from '../db/types'
 import { readBackup, type Backup } from '../logic/backup'
+import { formatWarmup, parseWarmup } from '../logic/warmup'
 
 export default function SettingsPage() {
   const s = useSettings()
@@ -41,6 +43,8 @@ export default function SettingsPage() {
         </section>
 
         <BackupSection />
+        <GoalSection />
+        <ProgressSection />
         <PatternSection />
 
         <details className="card">
@@ -54,6 +58,83 @@ export default function SettingsPage() {
         </details>
       </div>
     </>
+  )
+}
+
+function GoalSection() {
+  const { goalPresets: all } = useSettings()
+  const [goal, setGoal] = useState<Goal>('muscle')
+  const [level, setLevel] = useState<Level>('F')
+  const preset = all[goal][level]
+  const save = (changes: Partial<GoalPreset>) =>
+    saveSettings({ goalPresets: { ...all, [goal]: { ...all[goal], [level]: { ...preset, ...changes } } } })
+  const fields: [string, 'intensity' | 'sets' | 'rir' | 'frequency'][] = [
+    ['Intensität (% 1RM)', 'intensity'], ['Sätze pro Muskel und Mikrozyklus', 'sets'], ['RIR', 'rir'], ['Tage pro Muster und Mikrozyklus', 'frequency'],
+  ]
+  return (
+    <details className="card">
+      <summary className="font-semibold">Trainingsziele</summary>
+      <div className="mt-4 space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <Select label="Trainingsziel" value={goal} options={GOALS} onChange={setGoal} />
+          <Select label="Level" value={level} options={{ F: 'Fortgeschritten', A: 'Anfänger' }} onChange={setLevel} />
+        </div>
+        {fields.map(([label, key]) => {
+          const [low, high] = preset[key]
+          const set = (range: Range) => save({ [key]: range })
+          return (
+            <fieldset key={`${goal}${level}${key}`}>
+              <legend className="mb-1 text-sm text-muted">{label}</legend>
+              <div className="flex items-center gap-2">
+                <NumberField label={`${label} von`} value={low} onChange={(n) => n !== undefined && set([n, high])} />
+                <span className="text-muted">bis</span>
+                <NumberField label={`${label} bis`} value={high} onChange={(n) => set([low, n])} />
+              </div>
+            </fieldset>
+          )
+        })}
+        <p className="text-xs text-muted">„bis“ leer lassen bedeutet: keine Obergrenze. Laufende Blöcke behalten ihren RIR-Verlauf.</p>
+      </div>
+    </details>
+  )
+}
+
+function ProgressSection() {
+  const s = useSettings()
+  const rows: [string, keyof WarmupSchemes][] = [
+    ['Hauptübung bis 5 Wdh', 'heavy'], ['Hauptübung über 5 Wdh', 'moderate'], ['Assist, Muskel noch nicht belastet', 'assist'],
+  ]
+  return (
+    <details className="card">
+      <summary className="font-semibold">Aufwärmen und Berechnung</summary>
+      <div className="mt-4 space-y-4">
+        <p className="text-sm text-muted">Aufwärmsätze als Prozent des Arbeitsgewichts × Wdh, z. B. 50x5; 75x3. Leer = keine.</p>
+        {rows.map(([label, key]) => (
+          <WarmupField key={key} label={label} value={formatWarmup(s.warmupSchemes[key])}
+            onSave={(steps) => saveSettings({ warmupSchemes: { ...s.warmupSchemes, [key]: steps } })} />
+        ))}
+        <Labeled label="Höchste e1RM-Änderung pro Einheit (%)" hint="Dämpft Ausreißer nach einem besonders guten oder schlechten Tag.">
+          <NumberField label="Höchste e1RM-Änderung" max={100} value={s.maxE1rmChangePct} onChange={(n) => n && saveSettings({ maxE1rmChangePct: n })} />
+        </Labeled>
+        <Labeled label="Hinweis ab mehr Sätzen pro Muskel und Einheit">
+          <NumberField label="Sätze pro Muskel und Einheit" value={s.maxSetsPerSession} onChange={(n) => n && saveSettings({ maxSetsPerSession: n })} />
+        </Labeled>
+      </div>
+    </details>
+  )
+}
+
+function WarmupField({ label, value, onSave }: { label: string; value: string; onSave: (steps: WarmupSchemes['heavy']) => void }) {
+  const [text, setText] = useState(value)
+  const invalid = !parseWarmup(text)
+  return (
+    <Labeled label={label} hint={invalid ? 'So schreiben: 50x5; 75x3' : undefined}>
+      <input className={`field ${invalid ? 'border-danger' : ''}`} aria-invalid={invalid} value={text} onChange={(e) => {
+        setText(e.target.value)
+        const steps = parseWarmup(e.target.value)
+        if (steps) onSave(steps)
+      }} />
+    </Labeled>
   )
 }
 

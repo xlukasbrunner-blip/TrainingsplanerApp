@@ -72,14 +72,14 @@ export function Labeled({ label, hint, children }: { label: string; hint?: strin
   )
 }
 
-export function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+export function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
       <span>
         {props.label}
         {props.hint && <span className="block text-xs text-muted">{props.hint}</span>}
       </span>
-      <input type="checkbox" className="size-6 shrink-0 accent-accent" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
+      <input type="checkbox" className="size-6 shrink-0 accent-accent" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
     </label>
   )
 }

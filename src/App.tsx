@@ -9,11 +9,13 @@ import Days from './pages/Days'
 import ExerciseEdit from './pages/ExerciseEdit'
 import Exercises from './pages/Exercises'
 import Home from './pages/Home'
+import MesoEdit from './pages/MesoEdit'
+import Plan from './pages/Plan'
 import SessionPage from './pages/Session'
 import SettingsPage from './pages/Settings'
 import Summary from './pages/Summary'
 
-const NAV = [['/', 'Training'], ['/uebungen', 'Übungen'], ['/tage', 'Tage'], ['/einstellungen', 'Einstellungen']]
+const NAV = [['/', 'Training'], ['/plan', 'Plan'], ['/uebungen', 'Übungen'], ['/einstellungen', 'Einstellungen']]
 
 export default function App() {
   const { pathname } = useLocation()
@@ -42,6 +44,8 @@ export default function App() {
           <Route path="/uebungen" element={<Exercises />} />
           <Route path="/uebungen/neu" element={<ExerciseEdit key="neu" />} />
           <Route path="/uebungen/:id" element={<ExerciseEdit />} />
+          <Route path="/plan" element={<Plan />} />
+          <Route path="/plan/:id" element={<MesoEdit />} />
           <Route path="/tage" element={<Days />} />
           <Route path="/tage/:id" element={<DayEdit />} />
           <Route path="/einstellungen" element={<SettingsPage />} />

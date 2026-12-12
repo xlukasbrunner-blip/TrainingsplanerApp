@@ -1,7 +1,7 @@
-import type { Exercise, MeasureType, MicroKind, Progression, Session, SetEntry, SetValues, Side, Slot } from '../db/types'
+import { PROGRESSIONS, type Exercise, type MeasureType, type MicroKind, type Progression, type Session, type SetEntry, type SetValues, type Side, type Slot } from '../db/types'
 import { currentE1rm, roundTo } from './e1rm'
 import { percentOf1rm } from './rirTable'
-import { bySetOrder, formatNumber, pickValues, targetValues, usesSeconds } from './sets'
+import { bySetOrder, formatNumber, formatSet, pickValues, targetValues, usesSeconds } from './sets'
 
 /** Eine frühere Einheit dieser Übung in dieser Rolle, mit dem Soll von damals. */
 export interface PastUnit {
@@ -41,6 +41,8 @@ const SCHEMES: Record<MeasureType, Progression[]> = {
 }
 /** Nur Schemata, die zur Messart passen. */
 export const schemesFor = (type: MeasureType) => SCHEMES[type]
+export const schemeOptions = (type: MeasureType) =>
+  Object.fromEntries(SCHEMES[type].map((p) => [p, PROGRESSIONS[p]])) as Record<Progression, string>
 
 /** Slot-Einstellung → bei Main das Schema des Blocks (Standard RIR) → Einstellung der Übung. */
 export function schemeOf(slot: Slot, exercise: Exercise, mainDefault: Progression = 'rir'): Progression {
@@ -304,6 +306,24 @@ export function valuesForSet(s: Suggestion, today: SetEntry[], setIndex: number,
   return { ...planned, weightKg, addedWeightKg, skillLevel }
 }
 
+/** Vorschlag als Text, z. B. "3 × 8 · RIR 2 · 177,5–182,5 kg"; leer, wenn es nichts zu sagen gibt. */
+export function formatSuggestion(s: Suggestion, slot: Slot, exercise: Exercise, atMeans: 'RIR' | 'RPE', unilateral = exercise.unilateral): string {
+  const type = exercise.measureType
+  const first = s.valuesFor(0, unilateral ? 'L' : undefined)
+  if (s.loadRange) {
+    const [low, high] = s.loadRange
+    const rir = slot.targetRir ?? first.rir
+    const rirPart = `RIR ${formatNumber(rir!)}${slot.targetRirMax !== undefined && slot.targetRirMax !== rir ? `–${formatNumber(slot.targetRirMax)}` : ''}`
+    const kg = low === high ? formatNumber(low) : `${formatNumber(low)}–${formatNumber(high)}`
+    return [`${slot.sets} × ${first.reps}`, rirPart, high === 0 ? 'ohne Zusatzgewicht' : `${type === 'bodyweight' ? '+' : ''}${kg} kg`].join(' · ')
+  }
+  if (type === 'weight' && first.weightKg === undefined) return ''
+  const sides: (Side | undefined)[] = unilateral ? ['L', 'R'] : [undefined]
+  const texts = Array.from({ length: slot.sets }, (_, i) =>
+    sides.map((side) => `${side ? `${side} ` : ''}${formatSet(s.valuesFor(i, side), type, atMeans)}`).join('; '))
+  return new Set(texts).size === 1 && !unilateral ? `${slot.sets} × ${texts[0]}` : texts.join('; ')
+}
+
 /** Sinkt die RIR bei gleichem Gewicht zweimal in Folge deutlich, fühlt es sich schwerer an. */
 export function looksFatigued(past: PastUnit[], type: MeasureType): boolean {
   if (type !== 'weight' && type !== 'bodyweight') return false
@@ -315,4 +335,6 @@ export function looksFatigued(past: PastUnit[], type: MeasureType): boolean {
   const notMoreReps = average(c, 'reps') <= average(a, 'reps') + 0.01
   return sameLoad && notMoreReps && average(b, 'rir') < average(a, 'rir') && average(c, 'rir') < average(b, 'rir')
     && average(a, 'rir') - average(c, 'rir') >= 1
+    // Sinkt die RIR nur wie geplant, ist das keine Ermüdung
+    && average(c, 'rir') < (c.slot.targetRir ?? Infinity)
 }

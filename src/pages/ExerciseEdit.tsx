@@ -5,7 +5,8 @@ import { useSettings } from '../components/hooks'
 import { Header, Labeled, NumberField, Select, Toggle } from '../components/ui'
 import { db, newId, now } from '../db/db'
 import { DEFAULT_PROGRESSION, TARGET_MUSCLE_CHOICES } from '../db/defaults'
-import { MEASURE_TYPES, PROGRESSIONS, type Exercise, type MeasureType } from '../db/types'
+import { MEASURE_TYPES, type Exercise, type MeasureType } from '../db/types'
+import { schemeOptions } from '../logic/progression'
 
 const blank = (): Exercise => ({
   id: newId(), name: '', measureType: 'weight', pattern: '', muscleFactors: {}, unilateral: false,
@@ -110,8 +111,8 @@ export default function ExerciseEdit() {
               <NumberField label="Rundungsschritt" value={ex.roundingStepKg} onChange={(n) => set({ roundingStepKg: n || 2.5 })} />
             </Labeled>
           </div>
-          <Labeled label="Standard-Progression" hint="Wird ab Phase 2 für Vorschläge benutzt.">
-            <Select label="Standard-Progression" value={ex.defaultProgression} options={PROGRESSIONS} onChange={(defaultProgression) => set({ defaultProgression })} />
+          <Labeled label="Standard-Progression" hint="Gilt, wenn die Übung Assist ist. Main-Übungen folgen dem Block (Standard: RIR-Progression).">
+            <Select label="Standard-Progression" value={ex.defaultProgression} options={schemeOptions(ex.measureType)} onChange={(defaultProgression) => set({ defaultProgression })} />
           </Labeled>
           <Toggle label="Hauptübung für Aufwärmsätze" checked={ex.isMainLiftForWarmup} onChange={(isMainLiftForWarmup) => set({ isMainLiftForWarmup })} />
           <Labeled label="Notiz (z. B. Technik)">

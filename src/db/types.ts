@@ -112,7 +112,6 @@ export interface DayTemplate extends BaseRecord {
 
 export interface Macrocycle extends BaseRecord {
   name: string
-  goalSequence: Goal[]
   startDate: string
 }
 

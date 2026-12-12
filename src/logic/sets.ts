@@ -115,18 +115,6 @@ export function lastTime(entries: SetEntry[], slot: Slot, sessionId: string, bef
 export const bySetOrder = (a: SetEntry, b: SetEntry) =>
   a.setIndex - b.setIndex || (a.side ?? '').localeCompare(b.side ?? '')
 
-/** Vorausfüllung: gleicher Satz vom letzten Mal → letzter Satz vom letzten Mal → voriger Satz heute → Plan. */
-export function prefill(
-  slot: Slot, exercise: Exercise, last: SetEntry[], today: SetEntry[], setIndex: number, side?: SetEntry['side'],
-): SetValues {
-  const sameSide = (e: SetEntry) => e.side === side
-  const fromLast = last.find((e) => e.setIndex === setIndex && sameSide(e)) ?? last.filter(sameSide).at(-1) ?? last.at(-1)
-  const earlier = today.filter((e) => !e.isWarmup && e.setIndex <= setIndex).sort(bySetOrder)
-  const fromToday = earlier.filter(sameSide).at(-1) ?? earlier.at(-1)
-  const source = fromLast ?? fromToday
-  return { ...(source ? pickValues(source) : targetValues(slot, exercise)), rir: slot.targetRir ?? source?.rir }
-}
-
 /** Arbeitssätze zählen: Aufwärmen zählt nicht, links + rechts zählen zusammen als ein Satz. */
 export function countWorkSets(entries: SetEntry[]): number {
   return new Set(entries.filter((e) => !e.deleted && !e.isWarmup).map((e) => `${e.sessionId}|${e.slotId}|${e.setIndex}`)).size

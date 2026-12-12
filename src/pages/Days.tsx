@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useDays } from '../components/hooks'
 import { Header } from '../components/ui'
+import { moveDay } from '../db/cycles'
 import { db, newId, now } from '../db/db'
 import { loadSampleDay } from '../db/sampleDay'
 
@@ -15,19 +16,9 @@ export default function Days() {
     navigate(`/tage/${id}`)
   }
 
-  async function move(i: number, direction: -1 | 1) {
-    const order = [...days!]
-    ;[order[i], order[i + direction]] = [order[i + direction], order[i]]
-    await db.transaction('rw', db.dayTemplates, async () => {
-      for (const [k, d] of order.entries()) {
-        if (d.order !== k) await db.dayTemplates.update(d.id, { order: k, updatedAt: now() })
-      }
-    })
-  }
-
   return (
     <>
-      <Header title="Tage">
+      <Header title="Tagesvorlagen" back="/plan">
         <button className="btn btn-main" onClick={create}>+ Neu</button>
       </Header>
       {days.length === 0 && <p className="mb-4 text-muted">Ein Tag ist eine Vorlage für ein Training, z. B. „Pull 1“.</p>}
@@ -38,8 +29,8 @@ export default function Days() {
               <span className="block font-medium">{d.name}</span>
               <span className="text-sm text-muted">{d.slots.length} {d.slots.length === 1 ? 'Übung' : 'Übungen'}</span>
             </Link>
-            <button className="size-11 disabled:opacity-25" aria-label={`${d.name} nach oben`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-            <button className="size-11 disabled:opacity-25" aria-label={`${d.name} nach unten`} disabled={i === days.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button className="size-11 disabled:opacity-25" aria-label={`${d.name} nach oben`} disabled={i === 0} onClick={() => moveDay(days, i, -1)}>↑</button>
+            <button className="size-11 disabled:opacity-25" aria-label={`${d.name} nach unten`} disabled={i === days.length - 1} onClick={() => moveDay(days, i, 1)}>↓</button>
           </li>
         ))}
       </ul>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_WARMUP_SCHEMES } from '../db/defaults'
 import type { Exercise, Session, SetEntry, SetValues, Slot } from '../db/types'
 import { currentE1rm, sessionE1rm, setE1rm } from './e1rm'
-import { looksFatigued, outcomeOf, pastUnits, schemeOf, suggest, valuesForSet, type PastUnit } from './progression'
+import { formatSuggestion, looksFatigued, outcomeOf, pastUnits, schemeOf, suggest, valuesForSet, type PastUnit } from './progression'
 import { percentOf1rm, RIR_TABLE } from './rirTable'
 import { parseWarmup, suggestWarmup } from './warmup'
 
@@ -57,6 +57,7 @@ describe('RIR-Progression', () => {
     const s = suggest({ slot: slot(), exercise: ex(), past: [unit(slot(), kg(180, 8))] })
     expect(s.valuesFor(0)).toEqual({ weightKg: 180, reps: 8, rir: 2 })
     expect(s.loadRange).toEqual([175, 182.5])
+    expect(formatSuggestion(s, slot({ sets: 3 }), ex(), 'RIR')).toBe('3 × 8 · RIR 2 · 175–182,5 kg')
   })
   it('wird bei sinkendem Ziel-RIR schwerer', () => {
     const s = suggest({ slot: slot({ targetRir: 1 }), exercise: ex(), past: [unit(slot(), kg(180, 8))] })

@@ -63,7 +63,7 @@ export function planSlot(meso: Mesocycle, slot: Slot, exercise: Exercise, micro:
 
   if (micro.kind === 'intro') {
     planned.sets = Math.max(1, Math.round((slot.sets * 2) / 3))
-    if (usesRir) Object.assign(planned, { targetRir: 3, targetRirMax: 4 })
+    if (usesRir && (slot.targetRir !== undefined || progression === 'rir')) Object.assign(planned, { targetRir: 3, targetRirMax: 4 })
     return planned
   }
   planned.sets = slot.sets + bonus
