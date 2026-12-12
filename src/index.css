@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-field: var(--field);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f4f6f6;
+  --card: #ffffff;
+  --field: #eef2f2;
+  --line: #d5dddd;
+  --text: #14201f;
+  --muted: #566866;
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg: #0c0f12;
+  --card: #161b1f;
+  --field: #20272c;
+  --line: #2f393f;
+  --text: #e9eeee;
+  --muted: #9aaaa9;
+  --accent: #2dd4bf;
+  --on-accent: #04211e;
+  --danger: #ff8a7a;
+}
+
+@layer base {
+  body { background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent; }
+  button, select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-card p-4; }
+  .field { @apply w-full min-w-0 rounded-lg border border-line bg-field px-3 py-2 text-base text-text; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-card px-4 font-medium disabled:opacity-40; }
+  .btn-main { @apply border-accent bg-accent text-on-accent; }
+  .btn-danger { @apply text-danger; }
+}

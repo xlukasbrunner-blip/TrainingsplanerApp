@@ -1,0 +1,8 @@
+node_modules
+dist
+dev-dist
+*.log
+# Bleibt nur auf dem eigenen PC:
+CLAUDE.md
+.claude
+trainingsplaner-*.json
