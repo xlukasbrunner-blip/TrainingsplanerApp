@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // Muss dem Namen des GitHub-Projekts entsprechen.
-const base = '/trainingsplaner-app/'
+const base = '/TrainingsplanerApp/'
 
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? base : '/',
