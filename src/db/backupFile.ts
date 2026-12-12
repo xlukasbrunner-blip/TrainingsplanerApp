@@ -1,7 +1,7 @@
 import { createBackup, type Backup } from '../logic/backup'
 import { db, now } from './db'
 
-const tables = [db.exercises, db.dayTemplates, db.sessions, db.setEntries, db.settings]
+const tables = [db.exercises, db.dayTemplates, db.sessions, db.setEntries, db.settings, db.macrocycles, db.mesocycles]
 
 export async function downloadBackup() {
   const backup = await db.transaction('r', tables, async () =>
@@ -11,6 +11,8 @@ export async function downloadBackup() {
       sessions: await db.sessions.toArray(),
       setEntries: await db.setEntries.toArray(),
       settings: await db.settings.toArray(),
+      macrocycles: await db.macrocycles.toArray(),
+      mesocycles: await db.mesocycles.toArray(),
     }, now()),
   )
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }))
@@ -30,5 +32,7 @@ export async function restoreBackup({ data }: Backup) {
     await db.sessions.bulkAdd(data.sessions)
     await db.setEntries.bulkAdd(data.setEntries)
     await db.settings.bulkAdd(data.settings)
+    await db.macrocycles.bulkAdd(data.macrocycles)
+    await db.mesocycles.bulkAdd(data.mesocycles)
   })
 }

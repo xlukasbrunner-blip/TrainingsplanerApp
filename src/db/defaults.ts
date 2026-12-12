@@ -1,4 +1,4 @@
-import type { MeasureType, MuscleFactors, Progression, Settings } from './types'
+import type { Goal, GoalPreset, Level, MeasureType, MuscleFactors, Progression, Settings, WarmupSchemes } from './types'
 
 /** Standardfaktoren aus Abschnitt 5. In den Einstellungen änderbar und erweiterbar. */
 export const DEFAULT_PATTERN_FACTORS: Record<string, MuscleFactors> = {
@@ -37,6 +37,39 @@ export const DEFAULT_PROGRESSION: Record<MeasureType, Progression> = {
   time: 'none',
 }
 
+const CADENCE = 'Exzentrisch kontrolliert, konzentrisch explosiv; bei leichten Lasten (über 10RM) beides kontrolliert.'
+
+/** Zieltabelle aus Abschnitt 6. Nerval: Intensität 85–100 % von dir festgelegt. */
+export const DEFAULT_GOAL_PRESETS: Record<Goal, Record<Level, GoalPreset>> = {
+  muscle: {
+    A: { intensity: [40, 85], sets: [9, 18], setsFloor: 4, rir: [0, 2], frequency: [2, undefined], cadence: CADENCE },
+    F: { intensity: [70, 90], sets: [10, 20], setsFloor: 4, rir: [0, 2], frequency: [2, undefined], cadence: CADENCE },
+  },
+  bone: {
+    A: { intensity: [70, 100], sets: [5, 8], setsFloor: 3, rir: [1, 1], frequency: [1, 3], cadence: CADENCE },
+    F: { intensity: [80, 100], sets: [5, 15], setsFloor: 3, rir: [1, 1], frequency: [1, 3], cadence: CADENCE },
+  },
+  fascia: {
+    A: { intensity: [70, 100], sets: [5, 8], setsFloor: 3, rir: [1, 1], frequency: [1, 3], cadence: CADENCE },
+    F: { intensity: [85, 100], sets: [5, 15], setsFloor: 3, rir: [1, 1], frequency: [1, 3], cadence: CADENCE },
+  },
+  neural: {
+    A: { intensity: [85, 100], sets: [3, 10], setsFloor: 3, rir: [0, 1], frequency: [2, 3], cadence: CADENCE },
+    F: { intensity: [85, 100], sets: [3, 10], setsFloor: 3, rir: [0, 1], frequency: [2, 3], cadence: CADENCE },
+  },
+  strength: {
+    A: { intensity: [60, 90], sets: [3, 10], setsFloor: 3, rir: [1, 3], frequency: [2, 4], cadence: 'Exzentrik so wählen, dass die Konzentrik möglichst explosiv ist.' },
+    F: { intensity: [80, 100], sets: [10, 18], setsFloor: 3, rir: [1, 3], frequency: [2, 4], cadence: 'Exzentrik so wählen, dass die Konzentrik möglichst explosiv ist.' },
+  },
+}
+
+/** Aufwärmsätze in % des ersten Arbeitsgewichts (Abschnitt 9) */
+export const DEFAULT_WARMUP_SCHEMES: WarmupSchemes = {
+  heavy: [{ percent: 50, reps: 5 }, { percent: 70, reps: 3 }, { percent: 85, reps: 2 }],
+  moderate: [{ percent: 50, reps: 5 }, { percent: 75, reps: 3 }],
+  assist: [{ percent: 60, reps: 6 }],
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   id: 'settings',
   updatedAt: '1970-01-01T00:00:00.000Z',
@@ -45,4 +78,8 @@ export const DEFAULT_SETTINGS: Settings = {
   vibrateOnly: false,
   theme: 'system',
   patternDefaultFactors: DEFAULT_PATTERN_FACTORS,
+  goalPresets: DEFAULT_GOAL_PRESETS,
+  warmupSchemes: DEFAULT_WARMUP_SCHEMES,
+  maxE1rmChangePct: 5,
+  maxSetsPerSession: 10,
 }

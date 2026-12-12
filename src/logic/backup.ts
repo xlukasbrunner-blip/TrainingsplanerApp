@@ -1,6 +1,6 @@
-import type { DayTemplate, Exercise, Session, SetEntry, Settings } from '../db/types'
+import type { DayTemplate, Exercise, Macrocycle, Mesocycle, Session, SetEntry, Settings } from '../db/types'
 
-export const FORMAT_VERSION = 1
+export const FORMAT_VERSION = 2
 
 export interface BackupData {
   exercises: Exercise[]
@@ -8,6 +8,8 @@ export interface BackupData {
   sessions: Session[]
   setEntries: SetEntry[]
   settings: Settings[]
+  macrocycles: Macrocycle[]
+  mesocycles: Mesocycle[]
 }
 export interface Backup {
   app: 'trainingsplaner'
@@ -16,7 +18,7 @@ export interface Backup {
   data: BackupData
 }
 
-const TABLES: (keyof BackupData)[] = ['exercises', 'dayTemplates', 'sessions', 'setEntries', 'settings']
+const TABLES: (keyof BackupData)[] = ['exercises', 'dayTemplates', 'sessions', 'setEntries', 'settings', 'macrocycles', 'mesocycles']
 
 export const createBackup = (data: BackupData, exportedAt: string): Backup => ({
   app: 'trainingsplaner', formatVersion: FORMAT_VERSION, exportedAt, data,
@@ -36,6 +38,8 @@ export function readBackup(text: string): Backup {
   if (file.formatVersion > FORMAT_VERSION) {
     throw new Error('Die Datei stammt aus einer neueren App-Version. Bitte zuerst die App aktualisieren.')
   }
+  // Version 1 kannte noch keine Zyklen
+  if (file.formatVersion === 1) file.data = { ...file.data, macrocycles: [], mesocycles: [] }
   for (const table of TABLES) {
     const rows: unknown = file.data[table]
     if (!Array.isArray(rows) || rows.some((r) => typeof r?.id !== 'string')) {

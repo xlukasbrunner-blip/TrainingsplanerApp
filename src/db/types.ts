@@ -29,6 +29,29 @@ export const PROGRESSIONS = {
 } as const
 export type Progression = keyof typeof PROGRESSIONS
 
+export const GOALS = {
+  muscle: 'Muskel',
+  bone: 'Knochen',
+  fascia: 'Faszial',
+  neural: 'Nerval',
+  strength: 'Maximalkraft',
+} as const
+export type Goal = keyof typeof GOALS
+export type Level = 'A' | 'F'
+export type MicroKind = 'intro' | 'build' | 'deload'
+/** Von–bis; fehlt die Obergrenze, gibt es keine. */
+export type Range = [number, number | undefined]
+
+/** Standardwerte eines Trainingsziels (Abschnitt 6). Sätze gelten pro Mikrozyklus und Muskel. */
+export interface GoalPreset {
+  intensity: Range
+  sets: Range
+  setsFloor: number
+  rir: Range
+  frequency: Range
+  cadence: string
+}
+
 export type Role = 'main' | 'assist'
 export type Side = 'L' | 'R'
 export type PairRestMode = 'afterEach' | 'afterRound'
@@ -72,6 +95,8 @@ export interface Slot {
   targetRir?: number
   targetRirMax?: number
   progression?: Progression
+  /** Abweichendes Ziel; sonst gilt das Ziel des Mesozyklus */
+  goal?: Goal
   restSec: number
   pairRestMode: PairRestMode
   notes: string
@@ -81,7 +106,32 @@ export interface DayTemplate extends BaseRecord {
   name: string
   order: number
   slots: Slot[]
+  /** Gesetzt: Tag eines Mesozyklus. Leer: freie Vorlage. */
   mesoId?: string
+}
+
+export interface Macrocycle extends BaseRecord {
+  name: string
+  goalSequence: Goal[]
+  startDate: string
+}
+
+export interface Mesocycle extends BaseRecord {
+  macroId?: string
+  name: string
+  order: number
+  goal: Goal
+  level: Level
+  numBuildMicros: number
+  hasIntroMicro: boolean
+  hasDeloadMicro: boolean
+  /** Standard-Schema für Main-Übungen */
+  defaultProgression: Progression
+  /** Ziel-RIR je Aufbau-Mikrozyklus für die RIR-Progression */
+  rirPlan: number[]
+  /** Übersprungene Tage als "Mikrozyklus|Tag-ID" */
+  skippedDays: string[]
+  status: 'planned' | 'active' | 'done'
 }
 
 export interface Session extends BaseRecord {
@@ -99,6 +149,7 @@ export interface Session extends BaseRecord {
   warmupSets: Record<string, number>
   mesoId?: string
   microIndex?: number
+  microKind?: MicroKind
 }
 
 /** Die Werte eines Satzes; welche davon benutzt werden, bestimmt die Messart. */
@@ -126,6 +177,16 @@ export interface SetEntry extends BaseRecord, SetValues {
   completedAt: string
 }
 
+export interface WarmupStep { percent: number; reps: number }
+export interface WarmupSchemes {
+  /** Hauptübung, Arbeitssätze bis 5 Wdh */
+  heavy: WarmupStep[]
+  /** Hauptübung, mehr als 5 Wdh */
+  moderate: WarmupStep[]
+  /** Assistenz, Muskel heute noch nicht belastet */
+  assist: WarmupStep[]
+}
+
 export interface Settings {
   id: 'settings'
   updatedAt: string
@@ -135,4 +196,10 @@ export interface Settings {
   vibrateOnly: boolean
   theme: 'system' | 'light' | 'dark'
   patternDefaultFactors: Record<string, MuscleFactors>
+  goalPresets: Record<Goal, Record<Level, GoalPreset>>
+  warmupSchemes: WarmupSchemes
+  /** Höchste e1RM-Änderung pro Einheit in Prozent */
+  maxE1rmChangePct: number
+  /** Hinweis ab mehr Sätzen pro Muskel und Einheit */
+  maxSetsPerSession: number
 }

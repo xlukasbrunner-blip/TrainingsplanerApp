@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { DEFAULT_SETTINGS } from './defaults'
-import type { DayTemplate, Exercise, Session, SetEntry, Settings } from './types'
+import type { DayTemplate, Exercise, Macrocycle, Mesocycle, MicroKind, Session, SetEntry, Settings, Slot } from './types'
 
 class TrainingDb extends Dexie {
   exercises!: Table<Exercise, string>
@@ -8,6 +8,8 @@ class TrainingDb extends Dexie {
   sessions!: Table<Session, string>
   setEntries!: Table<SetEntry, string>
   settings!: Table<Settings, string>
+  macrocycles!: Table<Macrocycle, string>
+  mesocycles!: Table<Mesocycle, string>
 
   constructor() {
     super('trainingsplaner')
@@ -19,6 +21,8 @@ class TrainingDb extends Dexie {
       setEntries: 'id, sessionId, exerciseId',
       settings: 'id',
     })
+    // Phase 2: nur neue Tabellen, vorhandene Daten bleiben unberührt
+    this.version(2).stores({ macrocycles: 'id', mesocycles: 'id' })
   }
 }
 
@@ -37,13 +41,17 @@ export async function saveSettings(changes: Partial<Settings>) {
   })
 }
 
-export async function startSession(day: DayTemplate): Promise<string> {
+/** Startet ein Training. Im Mesozyklus mit dem Soll des jeweiligen Mikrozyklus. */
+export async function startSession(
+  day: DayTemplate, cycle?: { slots: Slot[]; mesoId: string; microIndex: number; microKind: MicroKind },
+): Promise<string> {
   const id = newId()
   await db.sessions.add({
     id,
     dayTemplateId: day.id,
     name: day.name,
-    slots: structuredClone(day.slots),
+    slots: structuredClone(cycle?.slots ?? day.slots),
+    ...(cycle && { mesoId: cycle.mesoId, microIndex: cycle.microIndex, microKind: cycle.microKind }),
     startedAt: now(),
     notes: '',
     exerciseNotes: {},
